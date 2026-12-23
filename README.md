@@ -1,4 +1,4 @@
-# Janabot2
+# Janabot
 
 Közös ROS 2 Humble munkatér. A PC és a Raspberry Pi ugyanazt a main ágat használja, külön helyi klónnal. Mindkét gép saját build, install és log könyvtárat készít.
 
@@ -18,8 +18,8 @@ A meglévő Pi-csomagok útvonala megmaradt. A PC-ről a saját csomagkönyvtár
 Saját felhasználó tulajdonában levő könyvtárba klónozz. A parancsok Bash és telepített ROS 2 Humble környezetet feltételeznek. A GITHUB_URL helyére a tároló címét írd.
 
 ```bash
-git clone GITHUB_URL ~/Janabot2
-cd ~/Janabot2
+git clone GITHUB_URL ~/Janabot
+cd ~/Janabot
 source /opt/ros/humble/setup.bash
 ```
 
