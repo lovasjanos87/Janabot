@@ -95,6 +95,8 @@ private:
   Config cfg_;
   Wheel wheel_l_;
   Wheel wheel_r_;
+  double left_offset_ = 0.0;
+  double right_offset_ = 0.0;
   bool first_read_ = true;
 };
 

@@ -11,15 +11,15 @@ Közös ROS 2 Humble munkatér. A PC és a Raspberry Pi ugyanazt a main ágat ha
 | src/janabot_power_control, src/diffdrive_arduino, src/ldlidar_ros2_ws | Tápvezérlés, hajtás és LiDAR |
 | local/ | Gitből kizárt gépspecifikus fájlok |
 
-A meglévő Pi-csomagok útvonala megmaradt. A PC-ről a saját csomagkönyvtárakat a package.xml fájllal együtt másold át. A belső .git és a generált könyvtárak maradjanak ki. Egy csomagnév csak egyszer szerepeljen.
+Mindkét gép a teljes tárolót klónozza. A két gépen azonos a forrásfa, a fordítandó csomagokat a `scripts/build.sh` választja ki. A klón gyökerében futtasd a parancsokat. Kerüld a munkatéren belüli második klónt.
 
 ## Első beállítás
 
 Saját felhasználó tulajdonában levő könyvtárba klónozz. A parancsok Bash és telepített ROS 2 Humble környezetet feltételeznek. A GITHUB_URL helyére a tároló címét írd.
 
 ```bash
-git clone GITHUB_URL ~/Janabot
-cd ~/Janabot
+git clone GITHUB_URL ~/Janabot2
+cd ~/Janabot2
 source /opt/ros/humble/setup.bash
 ```
 
@@ -39,6 +39,26 @@ rosdep install --from-paths src/common src/pc --ignore-src -r -y
 bash scripts/build.sh pc
 source install/setup.bash
 ```
+
+## Az EKF önálló ellenőrzése
+
+A Pi konténerében és a PC-n ugyanazt a ROS_DOMAIN_ID értéket használd (jelenleg 10).
+Először a Pi-n indítsd a `ros2 launch diffdrive_arduino diffbot.launch_power.py` parancsot.
+Amikor a hajtásvezérlő aktív, a PC-n egy új terminálban ellenőrizd a bemeneteket, majd indítsd a szűrőt.
+
+```bash
+cd ~/Janabot2
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+export ROS_DOMAIN_ID=10
+ros2 topic echo /imu/data --once
+ros2 topic echo /diffbot_base_controller/odom --once
+ros2 run robot_localization ekf_node --ros-args -r __node:=ekf_filter_node --params-file "$PWD/src/pc/janabot_nav/config/ekf.yaml" -r /odometry/filtered:=/odom
+```
+
+A szűrő a BNO085 első orientációjához viszonyított irányszöget és a kerékodometria sebességeit használja.
+Egy másik, azonos környezetű PC-s terminálban a `ros2 topic echo /odom --once` paranccsal nézd meg a kimenetet.
+A `bringup_launch.py` és az `online_async_launch.py` saját EKF-et indít, ezért előtte állítsd le az önálló szűrőt.
 
 ## Napi munka
 
@@ -72,6 +92,6 @@ nem szerepelhet kétszer. A build/install/log könyvtárakat gépenként újra k
 
 A generált build/install/log, IDE-beállítások, belső Git-adatbázisok,
 a `diffbot_save` mentés és a lakás térképei nem kerültek importálásra.
-A saját térképeket tartsd a kizárt `local/maps` alatt, és indításkor add meg
+A saját térképeket a kizárt `src/pc/janabot_nav/maps` mappából a fordítás telepíti, ha jelen vannak. Alternatívaként használhatod a `local/maps` könyvtárat. Indításkor add meg
 az abszolút útvonalukat a `map:=...` argumentummal. Az eredeti PC-munkatér
 és térképei változatlanul megmaradtak.

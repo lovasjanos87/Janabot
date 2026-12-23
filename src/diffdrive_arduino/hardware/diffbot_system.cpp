@@ -140,20 +140,65 @@ hardware_interface::CallbackReturn DiffDriveArduinoHardware::on_configure(
   {
     comms_.disconnect();
     comms_.connect(cfg_.device1, cfg_.device2, cfg_.baud_rate, cfg_.timeout_ms);
-    // Allow both motor controllers to boot after opening the serial ports.
-    std::this_thread::sleep_for(std::chrono::seconds(4));
-    // Discard startup messages before the first numeric encoder response.
-    comms_.flush_input_buffers();
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    const auto deadline = start + std::chrono::seconds(10);
+    bool left = false, right = false;
+    bool retried = false;
+    bool boot_left = false, boot_right = false;
+    auto quiet_until = start + std::chrono::seconds(3);
+    int consecutive = 0;
+    while (rclcpp::ok() && Clock::now() < deadline)
+    {
+      const auto next = Clock::now() + std::chrono::milliseconds(200);
+      // Avoid sending commands during boot. Allow firmware without a banner.
+      if (Clock::now() < quiet_until)
+      {
+        comms_.poll_boot_messages(boot_left, boot_right);
+        if (!boot_left || !boot_right)
+        {
+          std::this_thread::sleep_until(next);
+          continue;
+        }
+      }
+      comms_.probe_encoders(left, right);
+      if (!retried && (!left || !right) && Clock::now() >= start + std::chrono::seconds(5))
+      {
+        RCLCPP_WARN(
+          rclcpp::get_logger("DiffDriveArduinoHardware"),
+          "Retrying unresponsive ports (reopen left=%d, right=%d)", !left, !right);
+        comms_.reopen_unresponsive(left, right, cfg_.device1, cfg_.device2, cfg_.baud_rate);
+        boot_left = left;
+        boot_right = right;
+        quiet_until = Clock::now() + std::chrono::seconds(3);
+        retried = true;
+      }
+      consecutive = left && right ? consecutive + 1 : 0;
+      if (consecutive == 2 && Clock::now() <= deadline)
+      {
+        RCLCPP_INFO(
+          rclcpp::get_logger("DiffDriveArduinoHardware"),
+          "Both encoders ready after %.2f s",
+          std::chrono::duration<double>(Clock::now() - start).count());
+        return hardware_interface::CallbackReturn::SUCCESS;
+      }
+      if (next >= deadline)
+      {
+        break;
+      }
+      std::this_thread::sleep_until(next);
+    }
+    RCLCPP_ERROR(
+      rclcpp::get_logger("DiffDriveArduinoHardware"),
+      "Encoder startup failed (last valid replies: left=%d, right=%d)", left, right);
   }
   catch (const std::exception &error)
   {
     RCLCPP_ERROR(
       rclcpp::get_logger("DiffDriveArduinoHardware"), "Failed to connect: %s", error.what());
-    return hardware_interface::CallbackReturn::ERROR;
   }
-  RCLCPP_INFO(rclcpp::get_logger("DiffDriveArduinoHardware"), "Successfully configured!");
-
-  return hardware_interface::CallbackReturn::SUCCESS;
+  comms_.disconnect();
+  return hardware_interface::CallbackReturn::ERROR;
 }
 
 hardware_interface::CallbackReturn DiffDriveArduinoHardware::on_cleanup(
@@ -211,6 +256,11 @@ hardware_interface::return_type DiffDriveArduinoHardware::read(
   }
 
   right_position *= -1.0;
+  if (!std::isfinite(left_position) || !std::isfinite(right_position))
+  {
+    RCLCPP_ERROR(rclcpp::get_logger("DiffDriveArduinoHardware"), "Non-finite encoder position");
+    return hardware_interface::return_type::ERROR;
+  }
   const double dt = period.seconds();
   if (dt <= 0.0)
   {
@@ -220,15 +270,18 @@ hardware_interface::return_type DiffDriveArduinoHardware::read(
 
   if (first_read_)
   {
+    // Start at zero and preserve the last published positions across reactivation.
+    left_offset_ = left_position - wheel_l_.pos;
+    right_offset_ = right_position - wheel_r_.pos;
     wheel_l_.vel = 0.0;
     wheel_r_.vel = 0.0;
     first_read_ = false;
+    return hardware_interface::return_type::OK;
   }
-  else
-  {
-    wheel_l_.vel = (left_position - wheel_l_.pos) / dt;
-    wheel_r_.vel = (right_position - wheel_r_.pos) / dt;
-  }
+  left_position -= left_offset_;
+  right_position -= right_offset_;
+  wheel_l_.vel = (left_position - wheel_l_.pos) / dt;
+  wheel_r_.vel = (right_position - wheel_r_.pos) / dt;
   wheel_l_.pos = left_position;
   wheel_r_.pos = right_position;
 

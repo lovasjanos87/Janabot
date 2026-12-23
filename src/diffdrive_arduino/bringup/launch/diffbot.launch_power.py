@@ -13,8 +13,8 @@
 # limitations under the License.
 
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription, RegisterEventHandler, LogInfo, TimerAction
-from launch.event_handlers import OnProcessStart, OnProcessExit
+from launch.actions import IncludeLaunchDescription, RegisterEventHandler, LogInfo, Shutdown
+from launch.event_handlers import OnProcessExit, OnProcessIO
 from launch.substitutions import Command, FindExecutable, PathJoinSubstitution
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from ament_index_python.packages import get_package_share_directory
@@ -84,26 +84,37 @@ def generate_launch_description():
     power_control = Node(
         package="janabot_power_control",
         executable="power_control",
-    ) 
+        on_exit=[Shutdown(reason="Power control stopped")],
+    )
 
     imu_read = Node(
         package="bno085_uart",
         executable="bno085_node",
     ) 
 
-#    lidar_scan = Node(
-#        package="ldlidar_stl_ros2",
-#        executable="ldlidar_stl_ros2_node",
-#    )
+    # ROS logging may use either stream, and a marker can span read events.
+    marker = b'POWER_ON_OK'
+    tails = {}
+    started = False
 
+    def on_power_output(event):
+        nonlocal started
+        if started:
+            return
+        data = tails.get(event.from_stdout, b'') + event.text
+        tails[event.from_stdout] = data[-(len(marker) - 1):]
+        if marker in data:
+            started = True
+            return [
+                LogInfo(msg='Power relay command sent, starting sensors and drive'),
+                imu_read, lidar_scan, control_node, joint_state_broadcaster_spawner,
+            ]
 
-    delay_robot_controller_before_power_on = RegisterEventHandler(
-        event_handler=OnProcessStart(
+    start_on_power = RegisterEventHandler(
+        OnProcessIO(
             target_action=power_control,
-            on_start=[
-                    LogInfo(msg='Power control Node started waiting...'),
-                    TimerAction(period=18.0,actions=[imu_read,lidar_scan,control_node,joint_state_broadcaster_spawner,],)
-                ]
+            on_stdout=on_power_output,
+            on_stderr=on_power_output,
         )
     )
 
@@ -116,7 +127,7 @@ def generate_launch_description():
 
     nodes = [
         delay_robot_controller_spawner_after_joint_state_broadcaster_spawner,
-        delay_robot_controller_before_power_on,
+        start_on_power,
         power_control,
         robot_state_pub_node,
     ]

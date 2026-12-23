@@ -1,7 +1,7 @@
 #ifndef DIFFDRIVE_ARDUINO_ARDUINO_COMMS_HPP
 #define DIFFDRIVE_ARDUINO_ARDUINO_COMMS_HPP
 
-// #include <cstring>
+#include <cmath>
 #include <sstream>
 #include <string>
 #include <exception>
@@ -55,10 +55,70 @@ public:
     }
   }
 
-  void flush_input_buffers()
+  void reopen_unresponsive(
+    bool left_ready, bool right_ready, const std::string &device1,
+    const std::string &device2, int32_t baud_rate)
   {
-    serial1_conn_.FlushInputBuffer();
-    serial2_conn_.FlushInputBuffer();
+    if (!left_ready)
+    {
+      serial1_conn_.Close();
+      serial1_conn_.Open(device1);
+      serial1_conn_.SetBaudRate(convert_baud_rate(baud_rate));
+    }
+    if (!right_ready)
+    {
+      serial2_conn_.Close();
+      serial2_conn_.Open(device2);
+      serial2_conn_.SetBaudRate(convert_baud_rate(baud_rate));
+    }
+  }
+
+  static bool boot_message(LibSerial::SerialPort &port)
+  {
+    if (!port.IsDataAvailable())
+    {
+      return false;
+    }
+    std::string line;
+    try
+    {
+      port.ReadLine(line, '\n', 20);
+      return line.find("Sensor ready") != std::string::npos;
+    }
+    catch (const LibSerial::ReadTimeout &)
+    {
+      return false;
+    }
+  }
+
+  void poll_boot_messages(bool &left, bool &right)
+  {
+    left = left || boot_message(serial1_conn_);
+    right = right || boot_message(serial2_conn_);
+  }
+
+  bool probe_encoder(LibSerial::SerialPort &port)
+  {
+    // Drop boot banners and late replies from previous startup attempts.
+    port.FlushInputBuffer();
+    port.Write("a\n");
+    std::string response;
+    try
+    {
+      port.ReadLine(response, '\n', timeout_ms_);
+    }
+    catch (const LibSerial::ReadTimeout &)
+    {
+      return false;
+    }
+    double position;
+    return parse_number(response, position) && std::isfinite(position);
+  }
+
+  void probe_encoders(bool &left, bool &right)
+  {
+    left = probe_encoder(serial1_conn_);
+    right = probe_encoder(serial2_conn_);
   }
 
   void disconnect()

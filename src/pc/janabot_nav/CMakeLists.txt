@@ -24,7 +24,7 @@ if(BUILD_TESTING)
 endif()
 
 install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
-
+install(DIRECTORY maps DESTINATION share/${PROJECT_NAME} OPTIONAL)
 install(DIRECTORY params DESTINATION share/${PROJECT_NAME})
 install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
 
