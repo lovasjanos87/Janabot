@@ -27,3 +27,11 @@ core.[0-9]*
 /src/image_transport_plugins/
 /src/ros2_v4l2_camera/
 /src/vision_opencv/
+
+# Private maps and local credentials
+/src/pc/janabot_nav/maps/
+.ssh/
+id_rsa
+id_ed25519
+*.p12
+*.pfx

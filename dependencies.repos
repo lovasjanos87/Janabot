@@ -1,17 +1,2 @@
-repositories:
-  image_common:
-    type: git
-    url: https://github.com/ros-perception/image_common.git
-    version: 7ebae2f92257e1746fd9ec7787fb820a6f28d91a
-  image_transport_plugins:
-    type: git
-    url: https://github.com/ros-perception/image_transport_plugins.git
-    version: ef9442d8e92c14dcb5ed9023b9577e6d9e5cad39
-  ros2_v4l2_camera:
-    type: git
-    url: https://gitlab.com/boldhearts/ros2_v4l2_camera.git
-    version: 22d6ce190f5caebd20cc35a2635c05b49008f447
-  vision_opencv:
-    type: git
-    url: https://github.com/ros-perception/vision_opencv.git
-    version: 066793a23e5d06d76c78ca3d69824a501c3554fd
+# Shared dependencies are committed under src/common; no import is needed.
+repositories: {}
