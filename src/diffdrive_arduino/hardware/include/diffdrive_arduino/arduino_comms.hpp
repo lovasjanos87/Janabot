@@ -55,6 +55,12 @@ public:
     }
   }
 
+  void flush_input_buffers()
+  {
+    serial1_conn_.FlushInputBuffer();
+    serial2_conn_.FlushInputBuffer();
+  }
+
   void disconnect()
   {
     if (serial1_conn_.IsOpen())

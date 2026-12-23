@@ -57,7 +57,8 @@ def generate_launch_description():
     control_node = Node(
         package="controller_manager",
         executable="ros2_control_node",
-        parameters=[robot_description, robot_controllers],
+        parameters=[robot_controllers],
+        remappings=[("~/robot_description", "/robot_description")],
         output="both",
     )
     robot_state_pub_node = Node(
@@ -101,7 +102,7 @@ def generate_launch_description():
             target_action=power_control,
             on_start=[
                     LogInfo(msg='Power control Node started waiting...'),
-                    TimerAction(period=30.0,actions=[imu_read,lidar_scan,control_node,joint_state_broadcaster_spawner,],)
+                    TimerAction(period=18.0,actions=[imu_read,lidar_scan,control_node,joint_state_broadcaster_spawner,],)
                 ]
         )
     )

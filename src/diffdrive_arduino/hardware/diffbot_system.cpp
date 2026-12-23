@@ -18,6 +18,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <thread>
 #include <vector>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
@@ -139,6 +140,10 @@ hardware_interface::CallbackReturn DiffDriveArduinoHardware::on_configure(
   {
     comms_.disconnect();
     comms_.connect(cfg_.device1, cfg_.device2, cfg_.baud_rate, cfg_.timeout_ms);
+    // Allow both motor controllers to boot after opening the serial ports.
+    std::this_thread::sleep_for(std::chrono::seconds(4));
+    // Discard startup messages before the first numeric encoder response.
+    comms_.flush_input_buffers();
   }
   catch (const std::exception &error)
   {

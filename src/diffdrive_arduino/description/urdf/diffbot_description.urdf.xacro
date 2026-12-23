@@ -35,6 +35,14 @@
       <material name="orange"/>
     </visual>
 
+  </link>
+
+  <!-- KDL cannot represent inertia on the root link. -->
+  <joint name="${prefix}base_inertia_joint" type="fixed">
+    <parent link="${prefix}base_link"/>
+    <child link="${prefix}base_inertia"/>
+  </joint>
+  <link name="${prefix}base_inertia">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <mass value="${base_mass}"/>
@@ -42,8 +50,8 @@
         ixx="${base_mass / 12.0 * (base_length*base_length + base_height*base_height)}" ixy="0.0" ixz="0.0"
         iyy="${base_mass / 12.0 * (base_height*base_height + base_width*base_width)}" iyz="0.0"
         izz="${base_mass / 12.0 * (base_width*base_width + base_length*base_length)}"/>
-      </inertial>
-    </link>
+    </inertial>
+  </link>
 
     <!-- left wheel Link -->
     <link name="${prefix}left_wheel">
